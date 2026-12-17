@@ -1,0 +1,40 @@
+library(metafor)
+library(readxl)
+dat <- read_excel(file.choose())
+print(dat)
+main<-rma.glmm(
+  measure="PLO", 
+  xi = N_improvement_TR,
+  ni = N_preexisting_TR,
+  data = dat
+)
+predict(main, transf = transf.ilogit)
+loo <- lapply(1:nrow(dat), function(i) {
+  
+  # Remove study i
+  d <- dat[-i, ]
+  
+  # Recalculate the GLMM
+  model <- rma.glmm(
+    measure = "PLO",
+    xi = N_improvement_TR,
+    ni = N_preexisting_TR,
+    data = d
+  )
+  
+  # Extract pooled proportion and 95% CI
+  p <- predict(model, transf = transf.ilogit)
+  
+  data.frame(
+    Excluded = dat$Study_ID[i],
+    Pooled = 100 * p$pred,
+    Lower_CI = 100 * p$ci.lb,
+    Upper_CI = 100 * p$ci.ub,
+    I2 = model$I2,
+    Tau2 = model$tau2
+  )
+})
+
+loo <- do.call(rbind, loo)
+
+print(round(loo[, 2:6], 2))
